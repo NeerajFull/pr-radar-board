@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBoard, deriveReviewerStatus, deriveStatus, jiraKeyOf, REVIEWER_STATUS, STATUS } from './public/status.mjs';
+import { buildBoard, deriveReviewerStatus, deriveStatus, jiraKeyOf, REVIEWER_STATUS, STATUS } from './lib/status.mjs';
 
 const repo = (name, owner = 'Org') => ({ name, nameWithOwner: `${owner}/${name}`, defaultBranchRef: { name: 'master' } });
 const review = (login, state, submittedAt) => ({ state, submittedAt, author: { __typename: 'User', login } });

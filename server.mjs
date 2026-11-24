@@ -2,18 +2,29 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFile } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { fetchBoardData, parseDays, parseRepoInput, parseRepos } from './lib/github.mjs';
 
 const run = promisify(execFile);
 const port = Number(process.env.PORT ?? 4777);
 const ALLOWED_HOSTS = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
 
-const STATIC_FILES = {
-  '/': ['public/index.html', 'text/html; charset=utf-8'],
-  '/index.html': ['public/index.html', 'text/html; charset=utf-8'],
-  '/app.js': ['public/app.js', 'text/javascript; charset=utf-8'],
-  '/status.mjs': ['public/status.mjs', 'text/javascript; charset=utf-8'],
-  '/config.json': ['public/config.json', 'application/json'],
+const DIST = fileURLToPath(new URL('dist/', import.meta.url));
+const CONTENT_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+const staticFile = (pathname) => {
+  const file = resolve(DIST, `.${pathname === '/' ? '/index.html' : pathname}`);
+  return file.startsWith(DIST) ? file : null;
 };
 
 const gh = async (args) => (await run('gh', args, { maxBuffer: 32 * 1024 * 1024 })).stdout;
@@ -63,13 +74,18 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, status, body);
       return;
     }
-    const file = req.method === 'GET' && STATIC_FILES[url.pathname];
-    if (file) {
-      res.writeHead(200, { 'Content-Type': file[1], 'Cache-Control': 'no-cache' });
-      res.end(await readFile(new URL(file[0], import.meta.url)));
+    const file = req.method === 'GET' ? staticFile(url.pathname) : null;
+    const body = file ? await readFile(file).catch(() => null) : null;
+    if (!body) {
+      res.writeHead(404).end();
       return;
     }
-    res.writeHead(404).end();
+    const immutable = url.pathname.startsWith('/assets/');
+    res.writeHead(200, {
+      'Content-Type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream',
+      'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    });
+    res.end(body);
   } catch (error) {
     sendJson(res, 502, { error: error.stderr?.trim() || error.message });
   }
