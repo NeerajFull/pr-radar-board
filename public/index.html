@@ -25,25 +25,29 @@
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   a { color: inherit; text-decoration: none; }
   a:hover { text-decoration: underline; }
+  [hidden] { display: none !important; }
   header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--border); }
   .bar { max-width: 1180px; margin: 0 auto; padding: 14px 16px 10px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+  h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 12px 0 0; }
   .live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
   .dot.off { background: var(--danger); }
   .spacer { flex: 1; }
-  button { font: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-  button:hover { background: var(--subtle); }
+  button, .button { font: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; display: inline-block; }
+  button:hover, .button:hover { background: var(--subtle); text-decoration: none; }
   .chips { max-width: 1180px; margin: 0 auto; padding: 0 16px 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { border-radius: 999px; padding: 4px 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  .chip { border-radius: 999px; padding: 4px 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; border: 0; }
   .chip b { font-variant-numeric: tabular-nums; }
   .chip[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
   main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
   .error { background: var(--danger-bg); color: var(--danger); border-radius: 8px; padding: 10px 14px; }
-  .empty { color: var(--muted); text-align: center; padding: 48px 0; }
+  .empty { color: var(--muted); text-align: center; padding: 32px 0; }
+  .signin { max-width: 420px; margin: 12vh auto 0; text-align: center; display: grid; gap: 14px; padding: 0 16px; }
+  .signin p { color: var(--muted); margin: 0; }
   .group { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
   .group-head { display: flex; gap: 10px; align-items: baseline; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--subtle); }
-  .key { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .key { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .group-title { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row { display: grid; grid-template-columns: 22px 92px minmax(0, 1fr) 230px 110px; gap: 12px; align-items: start; padding: 10px 14px; }
   .row + .row { border-top: 1px dashed var(--border); }
@@ -79,32 +83,43 @@
   .add-form { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; gap: 6px; }
   .form-error { color: var(--danger); font-size: 12.5px; margin: 0; min-height: 1em; }
   .primary { background: var(--info); color: var(--surface); border-color: var(--info); }
+  .primary:hover { background: var(--info); opacity: 0.9; }
   .who { color: var(--muted); font-size: 12px; }
   footer { max-width: 1180px; margin: 0 auto; padding: 4px 16px 24px; color: var(--muted); font-size: 12px; }
   @media (max-width: 760px) {
     .row { grid-template-columns: 22px minmax(0, 1fr); }
     .row > .repo, .row > .state, .row > .when { grid-column: 2; text-align: left; }
+    .repo-item, .add-form { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <h1>PR Tracker</h1>
-    <span class="live"><span class="dot off" id="dot"></span><span id="updated">Connecting…</span></span>
-    <span class="spacer"></span>
-    <span class="who" id="who"></span>
-    <button id="open-repos" type="button">Repositories</button>
-    <button id="refresh" type="button">Refresh now</button>
-  </div>
-  <div class="chips" id="chips"></div>
-</header>
-<main id="board"></main>
-<footer id="footer"></footer>
+<section class="signin" id="signin" hidden>
+  <h1>PR Tracker</h1>
+  <p>See your pull requests and the ones you review, grouped by Jira ticket, with live review status.</p>
+  <p class="form-error" id="signin-error"></p>
+  <a class="button primary" href="/api/auth/login">Sign in with GitHub</a>
+</section>
+<div id="app" hidden>
+  <header>
+    <div class="bar">
+      <h1>PR Tracker</h1>
+      <span class="live"><span class="dot off" id="dot"></span><span id="updated">Loading…</span></span>
+      <span class="spacer"></span>
+      <span class="who" id="who"></span>
+      <button id="open-repos" type="button">Repositories</button>
+      <button id="refresh" type="button">Refresh now</button>
+      <button id="signout" type="button" hidden>Sign out</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+  <main id="board"></main>
+  <footer id="footer"></footer>
+</div>
 <dialog id="repos-dialog">
   <div class="dlg-head"><h2>Repositories</h2><button type="button" id="close-repos">Close</button></div>
   <div class="dlg-body">
-    <p class="hint">Your PRs from these repositories show on the board. The board lists PRs you opened or are assigned to. The order here sets the order inside each ticket (first, second, …).</p>
+    <p class="hint">PRs from these repositories show on your board: PRs you opened or are assigned to, and PRs you review. The order here sets the order inside each ticket (first, second, …). This list is saved in this browser.</p>
     <div class="repo-list" id="repo-list"></div>
     <form class="add-form" id="add-form">
       <input name="repo" placeholder="owner/name or GitHub link" required aria-label="Repository">
@@ -114,198 +129,6 @@
     <p class="form-error" id="form-error"></p>
   </div>
 </dialog>
-<script>
-  const REVIEW_LABEL = {
-    APPROVED: 'approved', CHANGES_REQUESTED: 'changes requested', COMMENTED: 'commented',
-    REQUESTED: 'review requested', RE_REQUESTED: 're-review requested',
-  };
-  const CI = { SUCCESS: ['var(--success)', 'CI passed'], FAILURE: ['var(--danger)', 'CI failed'], ERROR: ['var(--danger)', 'CI error'], PENDING: ['var(--action)', 'CI running'], EXPECTED: ['var(--action)', 'CI waiting'] };
-
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const ago = (iso) => {
-    const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
-    if (s < 60) return `${s}s ago`;
-    if (s < 3600) return `${Math.round(s / 60)}m ago`;
-    if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-    return `${Math.round(s / 86400)}d ago`;
-  };
-
-  let state = null;
-  let filter = null;
-  let previous = new Map();
-  let changed = new Set();
-
-  const readFilter = () => { try { return localStorage.getItem('pr-tracker-filter'); } catch { return null; } };
-  const saveFilter = () => { try { filter ? localStorage.setItem('pr-tracker-filter', filter) : localStorage.removeItem('pr-tracker-filter'); } catch {} };
-  filter = readFilter();
-
-  const renderChips = (rows) => {
-    const counts = new Map();
-    for (const r of rows) counts.set(r.status.key, (counts.get(r.status.key) ?? { ...r.status, n: 0 })).get(r.status.key).n++;
-    const chips = [...counts.values()].sort((a, b) => a.rank - b.rank);
-    if (filter && !counts.has(filter)) filter = null;
-    $('chips').innerHTML = [
-      `<button class="chip t-neutral" data-key="" aria-pressed="${!filter}">All <b>${rows.length}</b></button>`,
-      ...chips.map((c) => `<button class="chip t-${c.tone}" data-key="${c.key}" aria-pressed="${filter === c.key}">${esc(c.label)} <b>${c.n}</b></button>`),
-    ].join('');
-  };
-
-  const reviewersText = (reviewers) => reviewers.map((r) => `${esc(r.name)} · ${REVIEW_LABEL[r.state] ?? r.state.toLowerCase()}`).join(', ');
-
-  const renderRow = (row, index) => {
-    const ci = CI[row.ci];
-    const meta = [
-      `<a href="${esc(row.url)}" target="_blank" rel="noreferrer">${esc(row.repo)} #${row.number}</a>`,
-      row.author && row.author !== state.me ? `<span>by ${esc(row.author)}</span>` : '',
-      row.unresolved ? `<span>${row.unresolved} open comment${row.unresolved > 1 ? 's' : ''}</span>` : '',
-      row.reviewers.length ? `<span>${reviewersText(row.reviewers)}</span>` : '',
-      row.lowerInChain.length ? `<span title="Lower PRs in the chain: #${row.lowerInChain.join(', #')}">+${row.lowerInChain.length} lower in chain</span>` : '',
-      ci ? `<span class="ci"><i style="background:${ci[0]}"></i>${ci[1]}</span>` : '',
-    ].filter(Boolean).join('');
-    return `
-      <div class="row ${changed.has(row.url) ? 'changed' : ''}">
-        <span class="num">${index + 1}</span>
-        <span class="repo">${esc(row.repoLabel)}</span>
-        <div>
-          <a class="pr-title" href="${esc(row.url)}" target="_blank" rel="noreferrer">${esc(row.title)}</a>
-          <div class="meta">${meta}</div>
-        </div>
-        <div class="state">
-          <span class="pill t-${row.status.tone}">${esc(row.status.label)}</span>
-          ${row.status.next ? `<div class="next">${esc(row.status.next)}</div>` : ''}
-        </div>
-        <span class="when" title="${esc(row.mergedAt ?? row.updatedAt)}">${row.mergedAt ? 'merged ' + ago(row.mergedAt) : 'updated ' + ago(row.updatedAt)}</span>
-      </div>`;
-  };
-
-  const emptyText = () => {
-    if (!state.fetchedAt) return 'Loading pull requests…';
-    if (!state.repos.length) return 'No repositories yet. Click <b>Repositories</b> to add one.';
-    return 'No pull requests here.';
-  };
-
-  let repoDraft = null;
-
-  const renderRepoList = () => {
-    if (!$('repos-dialog').open || !state) return;
-    repoDraft ??= state.repos.map((r) => ({ ...r }));
-    $('repo-list').innerHTML = repoDraft.length
-      ? repoDraft.map((r, i) => `
-        <div class="repo-item" data-index="${i}">
-          <code title="${esc(r.name)}">${i + 1}. ${esc(r.name)}</code>
-          <input value="${esc(r.label)}" data-action="label" aria-label="Label for ${esc(r.name)}">
-          <span class="icon-btns">
-            <button type="button" data-action="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
-            <button type="button" data-action="down" ${i === repoDraft.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
-            <button type="button" data-action="remove" aria-label="Remove">Remove</button>
-          </span>
-        </div>`).join('')
-      : '<p class="hint">No repositories added yet.</p>';
-  };
-
-  const saveRepos = async () => {
-    const res = await fetch('/repos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repos: repoDraft }) });
-    const body = await res.json();
-    if (!res.ok) throw new Error(body.error);
-    repoDraft = body.repos;
-    state.repos = body.repos;
-    renderRepoList();
-  };
-
-  const render = () => {
-    if (!state) return;
-    const allRows = state.groups.flatMap((g) => g.rows);
-    renderChips(allRows);
-    const groups = state.groups.filter((g) => !filter || g.rows.some((r) => r.status.key === filter));
-    const actions = allRows.filter((r) => r.status.tone === 'danger' || r.status.tone === 'action').length;
-    document.title = actions ? `(${actions}) PR Tracker` : 'PR Tracker';
-    $('board').innerHTML = [
-      state.error ? `<div class="error">Could not refresh from GitHub: ${esc(state.error)}</div>` : '',
-      groups.length ? '' : `<div class="empty">${emptyText()}</div>`,
-      ...groups.map((g) => `
-        <section class="group">
-          <div class="group-head">
-            ${g.jiraUrl ? `<a class="key" href="${esc(g.jiraUrl)}" target="_blank" rel="noreferrer">${esc(g.key)}</a>` : `<span class="key">${esc(g.key)}</span>`}
-            <span class="group-title">${esc(g.title)}</span>
-          </div>
-          ${g.rows.map(renderRow).join('')}
-        </section>`),
-    ].join('');
-    $('who').textContent = state.me ? `Signed in as ${state.me}` : '';
-    $('updated').textContent = state.fetchedAt ? `Live · updated ${ago(state.fetchedAt)}` : 'Loading…';
-    $('footer').textContent = state.rateLimit ? `GitHub API budget left this hour: ${state.rateLimit.remaining} (last check cost ${state.rateLimit.cost})` : '';
-  };
-
-  const connect = () => {
-    const source = new EventSource('/events');
-    source.onopen = () => $('dot').classList.remove('off');
-    source.onerror = () => { $('dot').classList.add('off'); $('updated').textContent = 'Disconnected, retrying…'; };
-    source.onmessage = (event) => {
-      state = JSON.parse(event.data);
-      const next = new Map(state.groups.flatMap((g) => g.rows).map((r) => [r.url, r.status.key]));
-      changed = new Set([...next].filter(([url, key]) => previous.size && previous.get(url) !== key).map(([url]) => url));
-      previous = next;
-      render();
-    };
-  };
-
-  $('chips').addEventListener('click', (event) => {
-    const chip = event.target.closest('.chip');
-    if (!chip) return;
-    filter = chip.dataset.key || null;
-    saveFilter();
-    changed = new Set();
-    render();
-  });
-  $('refresh').addEventListener('click', async () => {
-    $('refresh').disabled = true;
-    try { await fetch('/refresh', { method: 'POST' }); } finally { $('refresh').disabled = false; }
-  });
-  $('open-repos').addEventListener('click', () => {
-    repoDraft = null;
-    $('form-error').textContent = '';
-    $('repos-dialog').showModal();
-    renderRepoList();
-  });
-  $('close-repos').addEventListener('click', () => $('repos-dialog').close());
-  $('repo-list').addEventListener('click', async (event) => {
-    const button = event.target.closest('button[data-action]');
-    if (!button) return;
-    const i = Number(button.closest('.repo-item').dataset.index);
-    const { action } = button.dataset;
-    if (action === 'remove') repoDraft.splice(i, 1);
-    if (action === 'up') [repoDraft[i - 1], repoDraft[i]] = [repoDraft[i], repoDraft[i - 1]];
-    if (action === 'down') [repoDraft[i + 1], repoDraft[i]] = [repoDraft[i], repoDraft[i + 1]];
-    try { await saveRepos(); } catch (error) { $('form-error').textContent = error.message; }
-  });
-  $('repo-list').addEventListener('change', async (event) => {
-    if (event.target.dataset.action !== 'label') return;
-    repoDraft[Number(event.target.closest('.repo-item').dataset.index)].label = event.target.value;
-    try { await saveRepos(); } catch (error) { $('form-error').textContent = error.message; }
-  });
-  $('add-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const submit = form.querySelector('button');
-    submit.disabled = true;
-    $('form-error').textContent = '';
-    try {
-      const res = await fetch('/repos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo: form.repo.value, label: form.label.value }) });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error);
-      repoDraft = body.repos;
-      state.repos = body.repos;
-      form.reset();
-      renderRepoList();
-    } catch (error) {
-      $('form-error').textContent = error.message;
-    } finally {
-      submit.disabled = false;
-    }
-  });
-  setInterval(() => { if (state?.fetchedAt) $('updated').textContent = `Live · updated ${ago(state.fetchedAt)}`; }, 5000);
-  connect();
-</script>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

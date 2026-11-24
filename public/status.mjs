@@ -14,6 +14,15 @@ export const STATUS = {
   merged: { key: 'merged', label: 'Merged', tone: 'done', rank: 8, next: '' },
 };
 
+export const REVIEWER_STATUS = {
+  yourReview: { key: 'your-review', label: 'Your review needed', tone: 'danger', rank: 0, next: 'Review this PR' },
+  yourReReview: { key: 'your-re-review', label: 'Your re-review needed', tone: 'danger', rank: 0, next: 'Check the fixes and review again' },
+  authorPushed: { key: 'author-pushed', label: 'Author pushed changes', tone: 'action', rank: 1, next: 'Check the fixes' },
+  waitingOnAuthor: { key: 'waiting-on-author', label: 'Waiting on author', tone: 'info', rank: 3, next: 'Author is fixing your comments' },
+  youApproved: { key: 'you-approved', label: 'You approved', tone: 'success', rank: 5, next: 'Waiting for merge' },
+  reviewDraft: { key: 'review-draft', label: 'Draft', tone: 'neutral', rank: 6, next: 'Not ready for review yet' },
+};
+
 export const jiraKeyOf = (pr) => pr.headRefName?.match(JIRA_KEY)?.[1] ?? pr.title?.match(JIRA_KEY)?.[1] ?? null;
 
 const time = (iso) => (iso ? new Date(iso).getTime() : 0);
@@ -33,14 +42,17 @@ const latestStateByReviewer = (reviews) => {
   return states;
 };
 
-const mergedStatus = (pr, inDefaultBranch) => {
+const mergedStatus = (pr, releasedAt) => {
   const defaultBranch = pr.repository?.defaultBranchRef?.name;
-  if (pr.baseRefName === defaultBranch || inDefaultBranch) return STATUS.inMaster;
-  if (pr.baseRefName === 'release/staging') return STATUS.inStaging;
+  if (pr.baseRefName === defaultBranch) return STATUS.inMaster;
+  if (pr.baseRefName === 'release/staging') {
+    const release = releasedAt[pr.repository?.nameWithOwner];
+    return release && time(pr.mergedAt) <= time(release) ? STATUS.inMaster : STATUS.inStaging;
+  }
   return { ...STATUS.merged, label: `Merged into ${pr.baseRefName}` };
 };
 
-export const deriveStatus = (pr, { inDefaultBranch = false } = {}) => {
+export const deriveStatus = (pr, { releasedAt = {} } = {}) => {
   const author = pr.author?.login;
   const reviews = (pr.reviews?.nodes ?? []).filter((r) => isHuman(r.author, author) && r.state !== 'PENDING' && r.state !== 'DISMISSED');
   const reviewStates = latestStateByReviewer(reviews);
@@ -58,9 +70,9 @@ export const deriveStatus = (pr, { inDefaultBranch = false } = {}) => {
     ...[...reviewStates].map(([name, state]) => ({ name, state: pending.includes(name) ? 'RE_REQUESTED' : state })),
     ...pending.filter((name) => !reviewStates.has(name)).map((name) => ({ name, state: 'REQUESTED' })),
   ];
-  const facts = { unresolved, reviewers, ci: pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? null };
+  const facts = { unresolved, reviewers, lastCommitAt, ci: pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? null };
 
-  if (pr.state === 'MERGED') return { ...facts, status: mergedStatus(pr, inDefaultBranch) };
+  if (pr.state === 'MERGED') return { ...facts, status: mergedStatus(pr, releasedAt) };
   if (pr.isDraft) return { ...facts, status: STATUS.draft };
   if (pr.reviewDecision === 'APPROVED' && !reRequested) return { ...facts, status: STATUS.approved };
   if (reRequested) return { ...facts, status: STATUS.reReview };
@@ -72,16 +84,29 @@ export const deriveStatus = (pr, { inDefaultBranch = false } = {}) => {
   return { ...facts, status: STATUS.needsReviewer };
 };
 
+export const deriveReviewerStatus = (pr, { me }) => {
+  const { lastCommitAt, ...facts } = deriveStatus(pr);
+  const mine = facts.reviewers.find((r) => r.name === me);
+  const myLastReviewAt = Math.max(0, ...(pr.reviews?.nodes ?? []).filter((r) => r.author?.login === me).map((r) => time(r.submittedAt)));
+
+  if (pr.isDraft) return { ...facts, status: REVIEWER_STATUS.reviewDraft };
+  if (mine?.state === 'RE_REQUESTED') return { ...facts, status: REVIEWER_STATUS.yourReReview };
+  if (!mine || mine.state === 'REQUESTED') return { ...facts, status: REVIEWER_STATUS.yourReview };
+  if (mine.state === 'APPROVED') return { ...facts, status: REVIEWER_STATUS.youApproved };
+  if (lastCommitAt > myLastReviewAt) return { ...facts, status: REVIEWER_STATUS.authorPushed };
+  return { ...facts, status: REVIEWER_STATUS.waitingOnAuthor };
+};
+
 const repoOrder = (repos, name) => {
   const index = repos.findIndex((r) => r.name.toLowerCase() === name.toLowerCase());
   return index === -1 ? repos.length : index;
 };
 
-export const buildBoard = (prs, { repos = [], inDefaultBranch = new Set(), jiraBaseUrl = '' } = {}) => {
+export const buildBoard = (prs, { repos = [], releasedAt = {}, jiraBaseUrl = '', reviewerAs = null } = {}) => {
   const chains = new Map();
   for (const pr of prs) {
     const jira = jiraKeyOf(pr);
-    const chainKey = `${jira ?? `#${pr.number}`}::${pr.repository.nameWithOwner}`;
+    const chainKey = `${jira ?? `#${pr.number}`}::${pr.repository.nameWithOwner}::${pr.author?.login}`;
     chains.set(chainKey, [...(chains.get(chainKey) ?? []), { pr, jira }]);
   }
 
@@ -104,7 +129,7 @@ export const buildBoard = (prs, { repos = [], inDefaultBranch = new Set(), jiraB
       mergedAt: pr.mergedAt,
       lowerInChain: lower,
       author: pr.author?.login ?? null,
-      ...deriveStatus(pr, { inDefaultBranch: inDefaultBranch.has(pr.url) }),
+      ...(reviewerAs ? deriveReviewerStatus(pr, { me: reviewerAs }) : deriveStatus(pr, { releasedAt })),
     };
     groups.set(groupKey, [...(groups.get(groupKey) ?? []), row]);
   }

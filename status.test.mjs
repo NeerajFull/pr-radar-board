@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBoard, deriveStatus, jiraKeyOf, STATUS } from './status.mjs';
+import { buildBoard, deriveReviewerStatus, deriveStatus, jiraKeyOf, REVIEWER_STATUS, STATUS } from './public/status.mjs';
 
 const repo = (name, owner = 'Org') => ({ name, nameWithOwner: `${owner}/${name}`, defaultBranchRef: { name: 'master' } });
 const review = (login, state, submittedAt) => ({ state, submittedAt, author: { __typename: 'User', login } });
@@ -126,17 +126,30 @@ test('reviews by the author and by bots are ignored', () => {
   assert.deepEqual(reviewers, []);
 });
 
-test('merged into release/staging is deployed to staging until it reaches master', () => {
+test('merged into release/staging stays in staging until a later release merge to master', () => {
   // given
   const pull = pr({ state: 'MERGED', mergedAt: '2026-11-21T10:00:00Z' });
 
   // when
-  const before = deriveStatus(pull).status;
-  const after = deriveStatus(pull, { inDefaultBranch: true }).status;
+  const noRelease = deriveStatus(pull).status;
+  const olderRelease = deriveStatus(pull, { releasedAt: { 'Org/app': '2026-11-20T10:00:00Z' } }).status;
+  const laterRelease = deriveStatus(pull, { releasedAt: { 'Org/app': '2026-11-22T10:00:00Z' } }).status;
 
   // then
-  assert.equal(before, STATUS.inStaging);
-  assert.equal(after, STATUS.inMaster);
+  assert.equal(noRelease, STATUS.inStaging);
+  assert.equal(olderRelease, STATUS.inStaging);
+  assert.equal(laterRelease, STATUS.inMaster);
+});
+
+test('merged straight into the default branch is merged to master', () => {
+  // given
+  const pull = pr({ state: 'MERGED', baseRefName: 'master', mergedAt: '2026-11-21T10:00:00Z' });
+
+  // when
+  const { status } = deriveStatus(pull);
+
+  // then
+  assert.equal(status, STATUS.inMaster);
 });
 
 test('draft stays draft even with a reviewer requested', () => {
@@ -195,4 +208,86 @@ test('PRs without a jira key form their own group with no jira link', () => {
   // then
   assert.equal(group.key, 'app#5');
   assert.equal(group.jiraUrl, null);
+});
+
+const othersPr = (overrides = {}) => pr({ author: { login: 'ana' }, ...overrides });
+
+test('reviewer asked and not yet reviewed sees your review needed', () => {
+  // given
+  const pull = othersPr({ reviewRequests: { nodes: [request('me')] } });
+
+  // when
+  const { status } = deriveReviewerStatus(pull, { me: 'me' });
+
+  // then
+  assert.equal(status, REVIEWER_STATUS.yourReview);
+});
+
+test('reviewer asked again after reviewing sees your re-review needed', () => {
+  // given
+  const pull = othersPr({
+    reviews: { nodes: [review('me', 'COMMENTED', '2026-11-20T11:00:00Z')] },
+    reviewRequests: { nodes: [request('me')] },
+  });
+
+  // when
+  const { status } = deriveReviewerStatus(pull, { me: 'me' });
+
+  // then
+  assert.equal(status, REVIEWER_STATUS.yourReReview);
+});
+
+test('reviewer whose comments are not yet addressed is waiting on author', () => {
+  // given
+  const pull = othersPr({
+    reviews: { nodes: [review('me', 'CHANGES_REQUESTED', '2026-11-20T11:00:00Z')] },
+    reviewThreads: { nodes: [{ isResolved: false }] },
+  });
+
+  // when
+  const { status } = deriveReviewerStatus(pull, { me: 'me' });
+
+  // then
+  assert.equal(status, REVIEWER_STATUS.waitingOnAuthor);
+});
+
+test('reviewer sees author pushed changes when commits land after their review', () => {
+  // given
+  const pull = othersPr({
+    reviews: { nodes: [review('me', 'COMMENTED', '2026-11-20T11:00:00Z')] },
+    commits: { nodes: [{ commit: { committedDate: '2026-11-20T12:00:00Z', statusCheckRollup: null } }] },
+  });
+
+  // when
+  const { status } = deriveReviewerStatus(pull, { me: 'me' });
+
+  // then
+  assert.equal(status, REVIEWER_STATUS.authorPushed);
+});
+
+test('reviewer who approved sees you approved even if others commented later', () => {
+  // given
+  const pull = othersPr({
+    reviews: { nodes: [review('me', 'APPROVED', '2026-11-20T11:00:00Z'), review('me', 'COMMENTED', '2026-11-20T11:30:00Z'), review('bo', 'COMMENTED', '2026-11-20T12:00:00Z')] },
+  });
+
+  // when
+  const { status } = deriveReviewerStatus(pull, { me: 'me' });
+
+  // then
+  assert.equal(status, REVIEWER_STATUS.youApproved);
+});
+
+test('reviewer board keeps chains of different authors apart', () => {
+  // given
+  const prs = [
+    othersPr({ number: 4, url: 'u4', reviewRequests: { nodes: [request('me')] } }),
+    pr({ number: 5, url: 'u5', author: { login: 'bo' }, reviewRequests: { nodes: [request('me')] } }),
+  ];
+
+  // when
+  const [group] = buildBoard(prs, { reviewerAs: 'me' });
+
+  // then
+  assert.deepEqual(group.rows.map((r) => [r.number, r.author, r.status.key]), [[5, 'bo', 'your-review'], [4, 'ana', 'your-review']]);
 });
