@@ -164,3 +164,26 @@ test('an expired session is refreshed and a new cookie is set', async (t) => {
   assert.deepEqual(calls.map((c) => c[1]), ['refresh_token', 'Bearer ghu_new']);
   assert.match(res.headers.get('Set-Cookie'), /^prt_session=/);
 });
+
+test('login explains which secrets are missing instead of sending users to GitHub', async () => {
+  // given
+  const request = new Request('https://tracker.example/api/auth/login');
+
+  // when
+  const res = login({ request, env: { SESSION_SECRET: SECRET } });
+
+  // then
+  assert.equal(res.status, 500);
+  assert.match(await res.text(), /GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET/);
+});
+
+test('login uses APP_URL for the callback when it is set', () => {
+  // given
+  const request = new Request('https://ef51368c.tracker.example/api/auth/login');
+
+  // when
+  const res = login({ request, env: { ...env, APP_URL: 'https://tracker.example' } });
+
+  // then
+  assert.equal(new URL(res.headers.get('Location')).searchParams.get('redirect_uri'), 'https://tracker.example/api/auth/callback');
+});

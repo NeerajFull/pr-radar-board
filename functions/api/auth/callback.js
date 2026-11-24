@@ -1,4 +1,4 @@
-import { cookie, exchangeToken, githubFetch, readCookie, seal, SESSION_COOKIE, STATE_COOKIE } from '../../../lib/session.mjs';
+import { callbackUrl, cookie, exchangeToken, githubFetch, readCookie, seal, SESSION_COOKIE, STATE_COOKIE } from '../../../lib/session.mjs';
 
 const redirect = (location, cookies = []) => {
   const headers = new Headers({ Location: location });
@@ -13,7 +13,7 @@ export const onRequestGet = async ({ request, env }) => {
   const expected = readCookie(request, STATE_COOKIE);
   if (!code || !state || !expected || state !== expected) return redirect('/?signin=failed');
 
-  const tokens = await exchangeToken(env, { code, redirect_uri: new URL('/api/auth/callback', request.url).href });
+  const tokens = await exchangeToken(env, { code, redirect_uri: callbackUrl(request, env) });
   if (!tokens) return redirect('/?signin=failed');
 
   try {
