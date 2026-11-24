@@ -1,0 +1,6 @@
+{
+  "port": 4777,
+  "pollSeconds": 30,
+  "mergedDays": 14,
+  "jiraBaseUrl": "https://anywhereworks.atlassian.net/browse/"
+}

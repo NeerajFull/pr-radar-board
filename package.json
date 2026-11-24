@@ -1,0 +1,12 @@
+{
+  "name": "pr-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Live board of your GitHub pull requests, grouped by Jira ticket, with review status.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}
