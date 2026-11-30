@@ -25,7 +25,6 @@ Built with React, Vite, Tailwind CSS, and shadcn/ui. The hosted version runs on 
 | Approved | Approved | Merge |
 | Draft | PR is a draft | Mark ready for review |
 | Deployed to staging | Merged into `release/staging` | Wait for the release to master |
-| Merged to master | Merged into the default branch, or a later `release/staging` merge took it there | None |
 
 **PRs you review**
 
@@ -37,20 +36,25 @@ Built with React, Vite, Tailwind CSS, and shadcn/ui. The hosted version runs on 
 | Waiting on author | Your comments are not addressed yet | Wait |
 | You approved | You approved | Wait for merge |
 
-PRs from `release/*` branches are hidden. Merged PRs show for 14 days.
+PRs from `release/*` branches are hidden. PRs merged to master (directly, or through a later `release/staging` release) are hidden. PRs in staging show for 14 days after merge.
 
 ## Run it on your laptop
 
 Uses your own `gh` login, so no sign-in is needed.
 
 1. Install [Node.js](https://nodejs.org) 20 or newer and the [GitHub CLI](https://cli.github.com).
-2. Sign in to GitHub: `gh auth login`
-3. Install and start:
+2. Sign in to GitHub: `gh auth login` (choose GitHub.com, HTTPS, and log in with a web browser).
+3. Get the code, install, and start:
    ```bash
+   gh repo clone NeerajFull/pr-radar-board
+   cd pr-radar-board
    npm install
    npm start
    ```
 4. Open http://localhost:4777, click **Repositories**, and add the repos you work in.
+5. To get updates later: `git pull`, then `npm install` and `npm start` again.
+
+Keep the terminal open while you use the board. Stop it with Ctrl+C.
 
 For UI work: run `npm run server` in one terminal and `npm run dev` in another, then open http://localhost:5173.
 

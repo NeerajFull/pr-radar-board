@@ -64,7 +64,7 @@ const Board = ({ session, config, onSignedOut, onSignOut }) => {
         <EmptyHeader>
           <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
           <EmptyTitle>Nothing here right now</EmptyTitle>
-          <EmptyDescription>No open PRs of yours, no merged PRs in the last {config.mergedDays} days, and nothing waiting on your review.</EmptyDescription>
+          <EmptyDescription>No open PRs of yours, nothing in staging from the last {config.mergedDays} days, and nothing waiting on your review.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );

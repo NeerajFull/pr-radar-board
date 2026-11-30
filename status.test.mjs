@@ -198,6 +198,21 @@ test('board shows the top PR of a chain, puts urgent tickets first, and orders r
   assert.equal(fc1.title, 'Change');
 });
 
+test('PRs merged to master are left off the board', () => {
+  // given
+  const prs = [
+    pr({ number: 4, url: 'u4', title: 'FC-3: Done', headRefName: 'FC-3/bug/z', state: 'MERGED', baseRefName: 'master', mergedAt: '2026-11-21T10:00:00Z' }),
+    pr({ number: 5, url: 'u5', title: 'FC-4: Released', headRefName: 'FC-4/bug/r', state: 'MERGED', mergedAt: '2026-11-20T10:00:00Z' }),
+    pr({ number: 6, url: 'u6', title: 'FC-5: Staging', headRefName: 'FC-5/bug/s', state: 'MERGED', mergedAt: '2026-11-23T10:00:00Z' }),
+  ];
+
+  // when
+  const board = buildBoard(prs, { releasedAt: { 'Org/app': '2026-11-22T10:00:00Z' } });
+
+  // then
+  assert.deepEqual(board.map((g) => [g.key, g.rows[0].status]), [['FC-5', STATUS.inStaging]]);
+});
+
 test('PRs without a jira key form their own group with no jira link', () => {
   // given
   const prs = [pr({ number: 5, url: 'u5', title: 'Update readme', headRefName: 'readme' })];
